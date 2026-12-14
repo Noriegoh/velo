@@ -1,8 +1,11 @@
 #pragma once
 
-#include "ui/DrawList.h"
+#include "ui/Component.h"
+#include "ui/Geometry.h"
 
 #include <memory>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace velo::ui {
@@ -10,7 +13,7 @@ namespace velo::ui {
 class Node {
 public:
     explicit Node(RectTransform transform = {});
-    virtual ~Node() = default;
+    ~Node();
 
     Node(const Node&) = delete;
     Node& operator=(const Node&) = delete;
@@ -20,8 +23,47 @@ public:
     Node& addChild(std::unique_ptr<Node> child);
     std::unique_ptr<Node> removeChild(Node& child);
 
+    template<typename T, typename... Args>
+    T& addComponent(Args&&... args)
+    {
+        static_assert(std::is_base_of_v<Component, T>, "T must derive from velo::ui::Component");
+        auto component = std::make_unique<T>(std::forward<Args>(args)...);
+        T& reference = *component;
+        reference.m_node = this;
+        m_components.push_back(std::move(component));
+        reference.onAttach(*this);
+        return reference;
+    }
+
+    template<typename T>
+    T* getComponent()
+    {
+        for (const std::unique_ptr<Component>& component : m_components)
+        {
+            if (auto* typed = dynamic_cast<T*>(component.get()))
+            {
+                return typed;
+            }
+        }
+        return nullptr;
+    }
+
+    template<typename T>
+    const T* getComponent() const
+    {
+        for (const std::unique_ptr<Component>& component : m_components)
+        {
+            if (const auto* typed = dynamic_cast<const T*>(component.get()))
+            {
+                return typed;
+            }
+        }
+        return nullptr;
+    }
+
     [[nodiscard]] Node* parent() const { return m_parent; }
     [[nodiscard]] const std::vector<std::unique_ptr<Node>>& children() const { return m_children; }
+    [[nodiscard]] const std::vector<std::unique_ptr<Component>>& components() const { return m_components; }
 
     [[nodiscard]] const Rect& rect() const { return m_rect; }
     [[nodiscard]] RectTransform& transform() { return m_transform; }
@@ -31,28 +73,16 @@ public:
     void setVisible(bool visible) { m_visible = visible; }
 
     void layout(const Rect& available);
+    void update(float deltaTime);
     void collect(DrawList& out) const;
-
-protected:
-    virtual void draw(DrawList& out) const;
 
 private:
     RectTransform m_transform;
     Rect m_rect;
     Node* m_parent = nullptr;
     std::vector<std::unique_ptr<Node>> m_children;
+    std::vector<std::unique_ptr<Component>> m_components;
     bool m_visible = true;
-};
-
-class RectNode : public Node {
-public:
-    RectNode(RectTransform transform, Color color, float cornerRadius = 0.0f);
-
-    Color color;
-    float cornerRadius = 0.0f;
-
-protected:
-    void draw(DrawList& out) const override;
 };
 
 } // namespace velo::ui

@@ -9,6 +9,8 @@ Node::Node(RectTransform transform)
 {
 }
 
+Node::~Node() = default;
+
 Node& Node::addChild(std::unique_ptr<Node> child)
 {
     Node& reference = *child;
@@ -44,6 +46,18 @@ void Node::layout(const Rect& available)
     }
 }
 
+void Node::update(float deltaTime)
+{
+    for (const std::unique_ptr<Component>& component : m_components)
+    {
+        component->update(deltaTime);
+    }
+    for (const std::unique_ptr<Node>& child : m_children)
+    {
+        child->update(deltaTime);
+    }
+}
+
 void Node::collect(DrawList& out) const
 {
     if (!m_visible)
@@ -51,31 +65,14 @@ void Node::collect(DrawList& out) const
         return;
     }
 
-    draw(out);
+    for (const std::unique_ptr<Component>& component : m_components)
+    {
+        component->draw(out);
+    }
     for (const std::unique_ptr<Node>& child : m_children)
     {
         child->collect(out);
     }
-}
-
-void Node::draw(DrawList&) const
-{
-}
-
-RectNode::RectNode(RectTransform transform, Color colorValue, float cornerRadiusValue)
-    : Node(transform)
-    , color(colorValue)
-    , cornerRadius(cornerRadiusValue)
-{
-}
-
-void RectNode::draw(DrawList& out) const
-{
-    if (color.a <= 0.0f || rect().width <= 0.0f || rect().height <= 0.0f)
-    {
-        return;
-    }
-    out.push_back(Quad{rect(), color, cornerRadius});
 }
 
 } // namespace velo::ui

@@ -2,7 +2,7 @@
 #include "text/GlyphAtlas.h"
 #include "text/Sdf.h"
 #include "ui/Scene.h"
-#include "ui/TextNode.h"
+#include "ui/TextComponent.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -74,15 +74,14 @@ int main()
         require(sdf.pixels[0] < 128, "SDF corner should be outside");
 
         ui::Scene scene;
-        scene.root().addChild(
-            std::make_unique<ui::TextNode>(
-                atlas,
-                "Hello",
-                24.0f,
-                Color{1.0f, 1.0f, 1.0f, 1.0f},
-                ui::RectTransform::stretch(20.0f, 20.0f, 20.0f, 20.0f)
-            )
+        auto textNode = std::make_unique<ui::Node>(ui::RectTransform::stretch(20.0f, 20.0f, 20.0f, 20.0f));
+        textNode->addComponent<ui::TextComponent>(
+            atlas,
+            "Hello",
+            24.0f,
+            Color{1.0f, 1.0f, 1.0f, 1.0f}
         );
+        scene.root().addChild(std::move(textNode));
         scene.layout(800.0f, 600.0f);
 
         const ui::DrawList drawList = scene.buildDrawList();
@@ -99,7 +98,7 @@ int main()
                 );
             }
         }
-        require(glyphCount > 0, "TextNode should emit glyph quads");
+        require(glyphCount > 0, "TextComponent should emit glyph quads");
     }
     catch (const std::exception& error)
     {

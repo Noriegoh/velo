@@ -1,3 +1,4 @@
+#include "ui/RectComponent.h"
 #include "ui/Scene.h"
 
 #include <cmath>
@@ -64,17 +65,11 @@ int main()
 
         {
             ui::Scene scene;
-            auto parent = std::make_unique<ui::RectNode>(
-                ui::RectTransform::point(0.5f, 0.5f, 400.0f, 200.0f),
-                Color{1.0f, 0.0f, 0.0f, 1.0f},
-                8.0f
-            );
+            auto parent = std::make_unique<ui::Node>(ui::RectTransform::point(0.5f, 0.5f, 400.0f, 200.0f));
+            parent->addComponent<ui::RectComponent>(Color{1.0f, 0.0f, 0.0f, 1.0f}, 8.0f);
             ui::Node& parentNode = scene.root().addChild(std::move(parent));
-            auto child = std::make_unique<ui::RectNode>(
-                ui::RectTransform::bottomRight(50.0f, 20.0f, 5.0f),
-                Color{0.0f, 1.0f, 0.0f, 1.0f},
-                2.0f
-            );
+            auto child = std::make_unique<ui::Node>(ui::RectTransform::bottomRight(50.0f, 20.0f, 5.0f));
+            child->addComponent<ui::RectComponent>(Color{0.0f, 1.0f, 0.0f, 1.0f}, 2.0f);
             parentNode.addChild(std::move(child));
 
             scene.layout(1000.0f, 500.0f);

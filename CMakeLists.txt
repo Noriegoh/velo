@@ -19,8 +19,10 @@ add_executable(velo
     src/text/GlyphAtlas.cpp
     src/text/Sdf.cpp
     src/ui/Node.cpp
+    src/ui/RectComponent.cpp
     src/ui/Scene.cpp
-    src/ui/TextNode.cpp
+    src/ui/ShaderComponent.cpp
+    src/ui/TextComponent.cpp
 )
 
 target_include_directories(velo PRIVATE src)
@@ -44,6 +46,7 @@ enable_testing()
 add_executable(velo_ui_tests
     tests/UiLayoutTests.cpp
     src/ui/Node.cpp
+    src/ui/RectComponent.cpp
     src/ui/Scene.cpp
 )
 target_include_directories(velo_ui_tests PRIVATE src)
@@ -63,7 +66,7 @@ add_executable(velo_text_tests
     src/text/Sdf.cpp
     src/ui/Node.cpp
     src/ui/Scene.cpp
-    src/ui/TextNode.cpp
+    src/ui/TextComponent.cpp
 )
 target_include_directories(velo_text_tests PRIVATE src)
 target_link_libraries(velo_text_tests PRIVATE harfbuzz freetype)

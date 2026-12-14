@@ -2,7 +2,10 @@
 
 #include "core/Color.h"
 #include "ui/Geometry.h"
+#include "ui/ShaderTypes.h"
 
+#include <span>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -23,7 +26,13 @@ struct GlyphQuad {
     Color color;
 };
 
-using DrawCommand = std::variant<Quad, GlyphQuad>;
+struct ShaderQuad {
+    Rect rect;
+    std::string_view material;
+    std::span<const ShaderParameter> parameters;
+};
+
+using DrawCommand = std::variant<Quad, GlyphQuad, ShaderQuad>;
 using DrawList = std::vector<DrawCommand>;
 
 } // namespace velo::ui

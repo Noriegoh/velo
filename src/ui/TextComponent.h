@@ -1,7 +1,7 @@
 #pragma once
 
 #include "text/GlyphAtlas.h"
-#include "ui/Node.h"
+#include "ui/Component.h"
 
 #include <memory>
 #include <string>
@@ -9,15 +9,16 @@
 
 namespace velo::ui {
 
-class TextNode : public Node {
+class TextComponent : public Component {
 public:
-    TextNode(
+    TextComponent(
         std::shared_ptr<text::GlyphAtlas> atlas,
         std::string text,
         float fontSize,
-        Color color,
-        RectTransform transform = {}
+        Color color
     );
+
+    void draw(DrawList& out) const override;
 
     void setText(std::string text);
     void setFontSize(float fontSize);
@@ -25,9 +26,6 @@ public:
 
     [[nodiscard]] const std::string& text() const { return m_text; }
     [[nodiscard]] float fontSize() const { return m_fontSize; }
-
-protected:
-    void draw(DrawList& out) const override;
 
 private:
     void rebuild() const;

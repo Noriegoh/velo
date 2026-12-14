@@ -1,51 +1,52 @@
-#include "ui/TextNode.h"
+#include "ui/TextComponent.h"
+
+#include "ui/Node.h"
 
 #include <string_view>
 #include <utility>
 
 namespace velo::ui {
 
-TextNode::TextNode(
+TextComponent::TextComponent(
     std::shared_ptr<text::GlyphAtlas> atlas,
     std::string text,
     float fontSize,
-    Color color,
-    RectTransform transform
+    Color color
 )
-    : Node(transform)
-    , m_atlas(std::move(atlas))
+    : m_atlas(std::move(atlas))
     , m_text(std::move(text))
     , m_fontSize(fontSize)
     , m_color(color)
 {
 }
 
-void TextNode::setText(std::string text)
+void TextComponent::setText(std::string text)
 {
     m_text = std::move(text);
     m_dirty = true;
 }
 
-void TextNode::setFontSize(float fontSize)
+void TextComponent::setFontSize(float fontSize)
 {
     m_fontSize = fontSize;
     m_dirty = true;
 }
 
-void TextNode::setColor(Color color)
+void TextComponent::setColor(Color color)
 {
     m_color = color;
     m_dirty = true;
 }
 
-void TextNode::draw(DrawList& out) const
+void TextComponent::draw(DrawList& out) const
 {
-    if (!m_atlas || m_text.empty() || m_fontSize <= 0.0f)
+    const Node* owner = node();
+    if (!owner || !m_atlas || m_text.empty() || m_fontSize <= 0.0f)
     {
         return;
     }
 
-    if (m_dirty || !(m_cachedRect == rect()))
+    if (m_dirty || !(m_cachedRect == owner->rect()))
     {
         rebuild();
     }
@@ -56,10 +57,16 @@ void TextNode::draw(DrawList& out) const
     }
 }
 
-void TextNode::rebuild() const
+void TextComponent::rebuild() const
 {
+    const Node* owner = node();
+    if (!owner)
+    {
+        return;
+    }
+
     m_glyphs.clear();
-    m_cachedRect = rect();
+    m_cachedRect = owner->rect();
     m_dirty = false;
 
     const text::GlyphAtlas& atlas = *m_atlas;
@@ -67,7 +74,7 @@ void TextNode::rebuild() const
     const float scale = m_fontSize / atlas.pixelSize();
     const float ascent = atlas.ascent() * scale;
     const float lineHeight = atlas.lineHeight() * scale;
-    float lineTop = rect().y;
+    float lineTop = owner->rect().y;
 
     std::size_t start = 0;
     while (start <= m_text.size())
@@ -87,7 +94,7 @@ void TextNode::rebuild() const
         if (!line.empty())
         {
             const std::vector<text::ShapedGlyph> shaped = font.shape(line, m_fontSize);
-            float penX = rect().x;
+            float penX = owner->rect().x;
             const float baseline = lineTop + ascent;
 
             for (const text::ShapedGlyph& glyph : shaped)

@@ -1,6 +1,7 @@
 #include "app/App.h"
 
-#include "ui/TextNode.h"
+#include "ui/RectComponent.h"
+#include "ui/TextComponent.h"
 
 #include <SDL3/SDL.h>
 
@@ -109,87 +110,94 @@ void App::buildDemoScene()
 {
     ui::Node& root = m_scene.root();
 
-    auto backdrop = std::make_unique<ui::RectNode>(
-        ui::RectTransform::stretch(24.0f, 24.0f, 24.0f, 24.0f),
-        Color{0.07f, 0.08f, 0.10f, 1.0f},
-        28.0f
-    );
-    ui::Node& panel = root.addChild(std::move(backdrop));
+    const auto makeRect = [](ui::RectTransform transform, Color color, float cornerRadius) {
+        auto node = std::make_unique<ui::Node>(transform);
+        node->addComponent<ui::RectComponent>(color, cornerRadius);
+        return node;
+    };
+    const auto makeText = [this](
+                              ui::RectTransform transform,
+                              std::string text,
+                              float fontSize,
+                              Color color
+                          ) {
+        auto node = std::make_unique<ui::Node>(transform);
+        node->addComponent<ui::TextComponent>(m_atlas, std::move(text), fontSize, color);
+        return node;
+    };
 
-    auto header = std::make_unique<ui::RectNode>(
-        ui::RectTransform::topStretch(72.0f),
-        Color{0.14f, 0.18f, 0.30f, 1.0f},
-        28.0f
+    ui::Node& panel = root.addChild(
+        makeRect(ui::RectTransform::stretch(24.0f, 24.0f, 24.0f, 24.0f), Color{0.07f, 0.08f, 0.10f, 1.0f}, 28.0f)
     );
-    ui::Node& headerNode = panel.addChild(std::move(header));
 
-    auto headerLabel = std::make_unique<ui::TextNode>(
-        m_atlas,
-        "VELO / UI",
-        22.0f,
-        Color{0.85f, 0.90f, 1.0f, 1.0f},
-        ui::RectTransform::stretch(24.0f, 18.0f, 24.0f, 0.0f)
+    ui::Node& headerNode = panel.addChild(
+        makeRect(ui::RectTransform::topStretch(72.0f), Color{0.14f, 0.18f, 0.30f, 1.0f}, 28.0f)
     );
-    headerNode.addChild(std::move(headerLabel));
+    headerNode.addChild(
+        makeText(
+            ui::RectTransform::stretch(24.0f, 18.0f, 24.0f, 0.0f),
+            "VELO / UI",
+            22.0f,
+            Color{0.85f, 0.90f, 1.0f, 1.0f}
+        )
+    );
 
-    auto card = std::make_unique<ui::RectNode>(
-        ui::RectTransform::point(0.5f, 0.5f, 560.0f, 300.0f),
-        Color{0.11f, 0.13f, 0.17f, 0.97f},
-        22.0f
+    ui::Node& cardNode = panel.addChild(
+        makeRect(
+            ui::RectTransform::point(0.5f, 0.5f, 560.0f, 300.0f),
+            Color{0.11f, 0.13f, 0.17f, 0.97f},
+            22.0f
+        )
     );
-    ui::Node& cardNode = panel.addChild(std::move(card));
+    cardNode.addChild(
+        makeText(
+            ui::RectTransform::topStretch(64.0f, 36.0f),
+            "Velo",
+            52.0f,
+            Color{0.95f, 0.97f, 1.0f, 1.0f}
+        )
+    );
 
-    auto title = std::make_unique<ui::TextNode>(
-        m_atlas,
-        "Velo",
-        52.0f,
-        Color{0.95f, 0.97f, 1.0f, 1.0f},
-        ui::RectTransform::topStretch(64.0f, 36.0f)
+    m_pulse = &cardNode.addChild(
+        makeRect(
+            ui::RectTransform::point(0.0f, 0.0f, 140.0f, 6.0f).pivot(0.0f, 0.0f).position(36.0f, 112.0f),
+            Color{0.32f, 0.72f, 0.96f, 1.0f},
+            3.0f
+        )
     );
-    cardNode.addChild(std::move(title));
 
-    auto accent = std::make_unique<ui::RectNode>(
-        ui::RectTransform::point(0.0f, 0.0f, 140.0f, 6.0f)
-            .pivot(0.0f, 0.0f)
-            .position(36.0f, 112.0f),
-        Color{0.32f, 0.72f, 0.96f, 1.0f},
-        3.0f
+    cardNode.addChild(
+        makeText(
+            ui::RectTransform::topStretch(28.0f, 136.0f),
+            "GPU-native UI, shaped and drawn with Slang.",
+            20.0f,
+            Color{0.64f, 0.70f, 0.80f, 1.0f}
+        )
     );
-    m_pulse = &cardNode.addChild(std::move(accent));
+    cardNode.addChild(
+        makeText(
+            ui::RectTransform::topStretch(24.0f, 172.0f),
+            "retained tree  /  SDF glyphs  /  custom shaders",
+            16.0f,
+            Color{0.46f, 0.52f, 0.62f, 1.0f}
+        )
+    );
 
-    auto subtitle = std::make_unique<ui::TextNode>(
-        m_atlas,
-        "GPU-native UI, shaped and drawn with Slang.",
-        20.0f,
-        Color{0.64f, 0.70f, 0.80f, 1.0f},
-        ui::RectTransform::topStretch(28.0f, 136.0f)
+    ui::Node& badgeNode = cardNode.addChild(
+        makeRect(
+            ui::RectTransform::bottomRight(160.0f, 44.0f, 28.0f),
+            Color{0.30f, 0.68f, 0.45f, 1.0f},
+            14.0f
+        )
     );
-    cardNode.addChild(std::move(subtitle));
-
-    auto detail = std::make_unique<ui::TextNode>(
-        m_atlas,
-        "retained tree  /  SDF glyphs  /  custom shaders",
-        16.0f,
-        Color{0.46f, 0.52f, 0.62f, 1.0f},
-        ui::RectTransform::topStretch(24.0f, 172.0f)
+    badgeNode.addChild(
+        makeText(
+            ui::RectTransform::stretch(14.0f, 12.0f, 14.0f, 12.0f),
+            "M3  COMPONENTS",
+            16.0f,
+            Color{0.92f, 1.0f, 0.95f, 1.0f}
+        )
     );
-    cardNode.addChild(std::move(detail));
-
-    auto badge = std::make_unique<ui::RectNode>(
-        ui::RectTransform::bottomRight(160.0f, 44.0f, 28.0f),
-        Color{0.30f, 0.68f, 0.45f, 1.0f},
-        14.0f
-    );
-    ui::Node& badgeNode = cardNode.addChild(std::move(badge));
-
-    auto badgeText = std::make_unique<ui::TextNode>(
-        m_atlas,
-        "M2  TEXT",
-        16.0f,
-        Color{0.92f, 1.0f, 0.95f, 1.0f},
-        ui::RectTransform::stretch(14.0f, 12.0f, 14.0f, 12.0f)
-    );
-    badgeNode.addChild(std::move(badgeText));
 }
 
 } // namespace velo

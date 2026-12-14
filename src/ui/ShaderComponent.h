@@ -11,7 +11,7 @@ namespace velo::ui {
 
 class ShaderComponent : public Component {
 public:
-    explicit ShaderComponent(std::string material);
+    explicit ShaderComponent(std::string material, float cornerRadius = 0.0f);
 
     void draw(DrawList& out) const override;
 
@@ -23,6 +23,7 @@ public:
 private:
     std::string m_material;
     std::vector<ShaderParameter> m_parameters;
+    float m_cornerRadius = 0.0f;
 };
 
 } // namespace velo::ui

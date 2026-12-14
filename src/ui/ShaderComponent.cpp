@@ -6,8 +6,9 @@
 
 namespace velo::ui {
 
-ShaderComponent::ShaderComponent(std::string material)
+ShaderComponent::ShaderComponent(std::string material, float cornerRadius)
     : m_material(std::move(material))
+    , m_cornerRadius(cornerRadius)
 {
 }
 
@@ -34,7 +35,7 @@ void ShaderComponent::draw(DrawList& out) const
         return;
     }
 
-    out.push_back(ShaderQuad{owner->rect(), m_material, m_parameters});
+    out.push_back(ShaderQuad{owner->rect(), m_material, m_parameters, m_cornerRadius});
 }
 
 } // namespace velo::ui

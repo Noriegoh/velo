@@ -30,6 +30,7 @@ struct ShaderQuad {
     Rect rect;
     std::string_view material;
     std::span<const ShaderParameter> parameters;
+    float cornerRadius = 0.0f;
 };
 
 using DrawCommand = std::variant<Quad, GlyphQuad, ShaderQuad>;

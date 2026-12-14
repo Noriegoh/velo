@@ -1,6 +1,7 @@
 #include "app/App.h"
 
 #include "ui/RectComponent.h"
+#include "ui/ShaderComponent.h"
 #include "ui/TextComponent.h"
 
 #include <SDL3/SDL.h>
@@ -23,7 +24,7 @@ App::App(AppOptions options)
       )
     , m_font(std::make_shared<text::Font>(options.fontPath))
     , m_atlas(std::make_shared<text::GlyphAtlas>(m_font, 48.0f))
-    , m_uiRenderer(m_gpu, *m_atlas)
+    , m_uiRenderer(m_gpu, *m_atlas, "assets/shaders")
     , m_scene()
     , m_maxFrames(options.maxFrames)
 {
@@ -149,6 +150,9 @@ void App::buildDemoScene()
             22.0f
         )
     );
+    cardNode.addComponent<ui::ShaderComponent>("gradient", 22.0f)
+        .set("colorTop", Color{0.18f, 0.34f, 0.52f, 0.85f})
+        .set("colorBottom", Color{0.08f, 0.09f, 0.12f, 0.95f});
     cardNode.addChild(
         makeText(
             ui::RectTransform::topStretch(64.0f, 36.0f),

@@ -3,6 +3,7 @@
 #include "ui/DrawList.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <span>
 
@@ -16,7 +17,7 @@ class Context;
 
 class UiRenderer {
 public:
-    UiRenderer(Context& context, const text::GlyphAtlas& atlas);
+    UiRenderer(Context& context, const text::GlyphAtlas& atlas, std::filesystem::path shaderRoot);
     ~UiRenderer();
 
     UiRenderer(const UiRenderer&) = delete;

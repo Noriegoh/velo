@@ -9,10 +9,16 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <initializer_list>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <variant>
 #include <vector>
 
 namespace velo::gpu {
@@ -113,9 +119,111 @@ std::string diagnosticsToString(slang::IBlob* diagnostics)
     return std::string(text, diagnostics->getBufferSize());
 }
 
+srhi::ComPtr<srhi::IShaderProgram> compileProgram(
+    srhi::IDevice* device,
+    std::string_view source,
+    std::string_view moduleName,
+    std::string_view modulePath,
+    std::initializer_list<const char*> entryPointNames
+)
+{
+    const std::string sourceString(source);
+    const std::string moduleNameString(moduleName);
+    const std::string modulePathString(modulePath);
+
+    srhi::ComPtr<slang::IBlob> diagnostics;
+    auto session = device->getSlangSession();
+    srhi::ComPtr<slang::IModule> module;
+    module.attach(
+        session->loadModuleFromSourceString(
+            moduleNameString.c_str(),
+            modulePathString.c_str(),
+            sourceString.c_str(),
+            diagnostics.writeRef()
+        )
+    );
+    if (!module)
+    {
+        throw std::runtime_error(
+            std::format("failed to load Slang module '{}':\n{}", moduleName, diagnosticsToString(diagnostics))
+        );
+    }
+
+    std::vector<srhi::ComPtr<slang::IEntryPoint>> entryPointObjects;
+    std::vector<slang::IComponentType*> entryPointComponents;
+    entryPointObjects.reserve(entryPointNames.size());
+    entryPointComponents.reserve(entryPointNames.size());
+
+    for (const char* entryPointName : entryPointNames)
+    {
+        srhi::ComPtr<slang::IEntryPoint> entryPoint;
+        checkResult(
+            module->findEntryPointByName(entryPointName, entryPoint.writeRef()),
+            std::format("findEntryPointByName({})", entryPointName)
+        );
+        entryPointComponents.push_back(entryPoint.get());
+        entryPointObjects.push_back(std::move(entryPoint));
+    }
+
+    srhi::ShaderProgramDesc programDesc;
+    programDesc.linkingStyle = srhi::LinkingStyle::SingleProgram;
+    programDesc.slangGlobalScope = module;
+    programDesc.slangEntryPoints = entryPointComponents.data();
+    programDesc.slangEntryPointCount = static_cast<std::uint32_t>(entryPointComponents.size());
+
+    srhi::ComPtr<srhi::IShaderProgram> program;
+    checkResult(
+        device->createShaderProgram(programDesc, program.writeRef(), diagnostics.writeRef()),
+        std::format("createShaderProgram({})", moduleName)
+    );
+    if (!program)
+    {
+        throw std::runtime_error(
+            std::format("failed to create shader program '{}':\n{}", moduleName, diagnosticsToString(diagnostics))
+        );
+    }
+    return program;
+}
+
+srhi::ComPtr<srhi::IRenderPipeline> createUiPipeline(
+    srhi::IDevice* device,
+    srhi::IShaderProgram* program,
+    srhi::IInputLayout* inputLayout,
+    srhi::Format targetFormat
+)
+{
+    srhi::ColorTargetDesc colorTarget;
+    colorTarget.format = targetFormat;
+    colorTarget.enableBlend = true;
+    colorTarget.color.srcFactor = srhi::BlendFactor::SrcAlpha;
+    colorTarget.color.dstFactor = srhi::BlendFactor::InvSrcAlpha;
+    colorTarget.color.op = srhi::BlendOp::Add;
+    colorTarget.alpha.srcFactor = srhi::BlendFactor::One;
+    colorTarget.alpha.dstFactor = srhi::BlendFactor::InvSrcAlpha;
+    colorTarget.alpha.op = srhi::BlendOp::Add;
+
+    srhi::RenderPipelineDesc pipelineDesc;
+    pipelineDesc.program = program;
+    pipelineDesc.inputLayout = inputLayout;
+    pipelineDesc.targets = &colorTarget;
+    pipelineDesc.targetCount = 1;
+    pipelineDesc.depthStencil.depthTestEnable = false;
+    pipelineDesc.depthStencil.depthWriteEnable = false;
+    pipelineDesc.rasterizer.cullMode = srhi::CullMode::None;
+
+    srhi::ComPtr<srhi::IRenderPipeline> pipeline;
+    checkResult(device->createRenderPipeline(pipelineDesc, pipeline.writeRef()), "createRenderPipeline(UI)");
+    return pipeline;
+}
+
 } // namespace
 
 struct UiRenderer::Impl {
+    struct Material {
+        srhi::ComPtr<srhi::IShaderProgram> program;
+        srhi::ComPtr<srhi::IRenderPipeline> pipeline;
+    };
+
     srhi::ComPtr<srhi::IDevice> device;
     srhi::ComPtr<srhi::IShaderProgram> program;
     srhi::ComPtr<srhi::IInputLayout> inputLayout;
@@ -123,9 +231,18 @@ struct UiRenderer::Impl {
     srhi::ComPtr<srhi::IBuffer> vertexBuffer;
     srhi::ComPtr<srhi::ITexture> atlasTexture;
     srhi::ComPtr<srhi::ISampler> atlasSampler;
+    srhi::Format targetFormat = srhi::Format::Undefined;
+    std::filesystem::path shaderRoot;
+    std::unordered_map<std::string, Material> materials;
     std::size_t vertexCapacity = 0;
 
-    void initialize(srhi::IDevice* inDevice, srhi::Format targetFormat, const text::GlyphAtlas& atlas);
+    void initialize(
+        srhi::IDevice* inDevice,
+        srhi::Format inTargetFormat,
+        const text::GlyphAtlas& atlas,
+        std::filesystem::path inShaderRoot
+    );
+    Material& getMaterial(std::string_view name);
     void ensureCapacity(srhi::ICommandQueue* queue, std::size_t vertexCount);
     void render(
         srhi::ICommandEncoder* encoder,
@@ -139,45 +256,16 @@ struct UiRenderer::Impl {
 
 void UiRenderer::Impl::initialize(
     srhi::IDevice* inDevice,
-    srhi::Format targetFormat,
-    const text::GlyphAtlas& atlas
+    srhi::Format inTargetFormat,
+    const text::GlyphAtlas& atlas,
+    std::filesystem::path inShaderRoot
 )
 {
     device = inDevice;
+    targetFormat = inTargetFormat;
+    shaderRoot = std::move(inShaderRoot);
 
-    srhi::ComPtr<slang::IBlob> diagnostics;
-    auto session = device->getSlangSession();
-    srhi::ComPtr<slang::IModule> module;
-    module.attach(session->loadModuleFromSourceString("velo-ui", "ui.slang", kUiShaderSource, diagnostics.writeRef()));
-    if (!module)
-    {
-        throw std::runtime_error(std::format("failed to load UI Slang module:\n{}", diagnosticsToString(diagnostics)));
-    }
-
-    srhi::ComPtr<slang::IEntryPoint> vertexEntryPoint;
-    srhi::ComPtr<slang::IEntryPoint> fragmentEntryPoint;
-    checkResult(module->findEntryPointByName("vertexMain", vertexEntryPoint.writeRef()), "findEntryPointByName(vertexMain)");
-    checkResult(
-        module->findEntryPointByName("fragmentMain", fragmentEntryPoint.writeRef()),
-        "findEntryPointByName(fragmentMain)"
-    );
-
-    slang::IComponentType* entryPoints[] = {vertexEntryPoint.get(), fragmentEntryPoint.get()};
-    srhi::ShaderProgramDesc programDesc;
-    programDesc.linkingStyle = srhi::LinkingStyle::SingleProgram;
-    programDesc.slangGlobalScope = module;
-    programDesc.slangEntryPoints = entryPoints;
-    programDesc.slangEntryPointCount = 2;
-    programDesc.label = "Velo UI SDF program";
-
-    checkResult(
-        device->createShaderProgram(programDesc, program.writeRef(), diagnostics.writeRef()),
-        "createShaderProgram(UI SDF)"
-    );
-    if (!program)
-    {
-        throw std::runtime_error(std::format("failed to create UI shader program:\n{}", diagnosticsToString(diagnostics)));
-    }
+    program = compileProgram(device, kUiShaderSource, "velo-ui", "ui.slang", {"vertexMain", "fragmentMain"});
 
     srhi::VertexStreamDesc vertexStreams[] = {
         {sizeof(UiVertex), srhi::InputSlotClass::PerVertex, 0},
@@ -198,25 +286,7 @@ void UiRenderer::Impl::initialize(
     inputLayoutDesc.vertexStreamCount = static_cast<std::uint32_t>(std::size(vertexStreams));
     checkResult(device->createInputLayout(inputLayoutDesc, inputLayout.writeRef()), "createInputLayout(UI)");
 
-    srhi::ColorTargetDesc colorTarget;
-    colorTarget.format = targetFormat;
-    colorTarget.enableBlend = true;
-    colorTarget.color.srcFactor = srhi::BlendFactor::SrcAlpha;
-    colorTarget.color.dstFactor = srhi::BlendFactor::InvSrcAlpha;
-    colorTarget.color.op = srhi::BlendOp::Add;
-    colorTarget.alpha.srcFactor = srhi::BlendFactor::One;
-    colorTarget.alpha.dstFactor = srhi::BlendFactor::InvSrcAlpha;
-    colorTarget.alpha.op = srhi::BlendOp::Add;
-
-    srhi::RenderPipelineDesc pipelineDesc;
-    pipelineDesc.program = program;
-    pipelineDesc.inputLayout = inputLayout;
-    pipelineDesc.targets = &colorTarget;
-    pipelineDesc.targetCount = 1;
-    pipelineDesc.depthStencil.depthTestEnable = false;
-    pipelineDesc.depthStencil.depthWriteEnable = false;
-    pipelineDesc.rasterizer.cullMode = srhi::CullMode::None;
-    checkResult(device->createRenderPipeline(pipelineDesc, pipeline.writeRef()), "createRenderPipeline(UI)");
+    pipeline = createUiPipeline(device, program, inputLayout, targetFormat);
 
     srhi::TextureDesc textureDesc;
     textureDesc.size = {
@@ -248,6 +318,40 @@ void UiRenderer::Impl::initialize(
     checkResult(device->createSampler(samplerDesc, atlasSampler.writeRef()), "createSampler(glyph atlas)");
 
     ensureCapacity(nullptr, 4096);
+}
+
+UiRenderer::Impl::Material& UiRenderer::Impl::getMaterial(std::string_view name)
+{
+    std::string key(name);
+    const auto existing = materials.find(key);
+    if (existing != materials.end())
+    {
+        return existing->second;
+    }
+
+    const std::filesystem::path path = shaderRoot / (key + ".slang");
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+    {
+        throw std::runtime_error(std::format("shader material '{}' not found at '{}'", name, path.string()));
+    }
+
+    std::ostringstream source;
+    source << file.rdbuf();
+
+    Material material;
+    material.program = compileProgram(
+        device,
+        source.str(),
+        key,
+        path.string(),
+        {"vertexMain", "fragmentMain"}
+    );
+    material.pipeline = createUiPipeline(device, material.program, inputLayout, targetFormat);
+
+    const auto [inserted, added] = materials.emplace(key, std::move(material));
+    (void)added;
+    return inserted->second;
 }
 
 void UiRenderer::Impl::ensureCapacity(srhi::ICommandQueue* queue, std::size_t vertexCount)
@@ -291,6 +395,15 @@ void UiRenderer::Impl::render(
 
     const float widthF = static_cast<float>(width);
     const float heightF = static_cast<float>(height);
+
+    struct DrawItem {
+        std::string_view material;
+        std::span<const ui::ShaderParameter> parameters;
+        std::uint32_t startVertex = 0;
+        std::uint32_t vertexCount = 0;
+    };
+    std::vector<DrawItem> drawItems;
+    drawItems.reserve(commands.size());
 
     const auto appendQuad = [&](
                                 const ui::Rect& rect,
@@ -344,6 +457,10 @@ void UiRenderer::Impl::render(
 
     for (const ui::DrawCommand& command : commands)
     {
+        const std::uint32_t startVertex = static_cast<std::uint32_t>(vertices.size());
+        std::string_view material;
+        std::span<const ui::ShaderParameter> parameters;
+
         if (const auto* quad = std::get_if<ui::Quad>(&command))
         {
             appendQuad(quad->rect, quad->color, quad->cornerRadius, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -352,11 +469,41 @@ void UiRenderer::Impl::render(
         {
             appendQuad(glyph->rect, glyph->color, 0.0f, glyph->u0, glyph->v0, glyph->u1, glyph->v1, 1.0f);
         }
+        else if (const auto* shader = std::get_if<ui::ShaderQuad>(&command))
+        {
+            appendQuad(
+                shader->rect,
+                Color{1.0f, 1.0f, 1.0f, 1.0f},
+                shader->cornerRadius,
+                0.0f,
+                0.0f,
+                0.0f,
+                0.0f,
+                0.0f
+            );
+            material = shader->material;
+            parameters = shader->parameters;
+        }
+
+        const std::uint32_t vertexCount = static_cast<std::uint32_t>(vertices.size()) - startVertex;
+        if (vertexCount > 0)
+        {
+            drawItems.push_back({material, parameters, startVertex, vertexCount});
+        }
     }
 
     if (vertices.empty())
     {
         return;
+    }
+
+    // Compile every referenced material before opening the render pass.
+    for (const DrawItem& item : drawItems)
+    {
+        if (!item.material.empty())
+        {
+            getMaterial(item.material);
+        }
     }
 
     ensureCapacity(queue, vertices.size());
@@ -384,10 +531,6 @@ void UiRenderer::Impl::render(
         throw std::runtime_error("beginRenderPass(UI) failed");
     }
 
-    srhi::ShaderCursor cursor(passEncoder->bindPipeline(pipeline));
-    checkResult(cursor["atlas"].setBinding(atlasTexture), "bind glyph atlas");
-    checkResult(cursor["atlasSampler"].setBinding(atlasSampler), "bind glyph sampler");
-
     srhi::RenderState renderState;
     renderState.viewports[0] = srhi::Viewport::fromSize(widthF, heightF);
     renderState.viewportCount = 1;
@@ -395,19 +538,80 @@ void UiRenderer::Impl::render(
     renderState.scissorRectCount = 1;
     renderState.vertexBuffers[0].buffer = vertexBuffer;
     renderState.vertexBufferCount = 1;
-    passEncoder->setRenderState(renderState);
 
-    srhi::DrawArguments drawArguments;
-    drawArguments.vertexCount = static_cast<std::uint32_t>(vertices.size());
-    passEncoder->draw(drawArguments);
+    bool renderStateSet = false;
+    for (const DrawItem& item : drawItems)
+    {
+        srhi::IRenderPipeline* itemPipeline = pipeline;
+        if (!item.material.empty())
+        {
+            itemPipeline = getMaterial(item.material).pipeline;
+        }
+
+        srhi::ShaderCursor cursor(passEncoder->bindPipeline(itemPipeline));
+
+        srhi::ShaderCursor atlasCursor = cursor.getField("atlas");
+        if (atlasCursor.isValid())
+        {
+            checkResult(atlasCursor.setBinding(atlasTexture), "bind glyph atlas");
+        }
+
+        srhi::ShaderCursor samplerCursor = cursor.getField("atlasSampler");
+        if (samplerCursor.isValid())
+        {
+            checkResult(samplerCursor.setBinding(atlasSampler), "bind glyph sampler");
+        }
+
+        for (const ui::ShaderParameter& parameter : item.parameters)
+        {
+            srhi::ShaderCursor parameterCursor = cursor.getField(parameter.name.c_str());
+            if (!parameterCursor.isValid())
+            {
+                throw std::runtime_error(
+                    std::format(
+                        "shader parameter '{}' not found in material '{}'",
+                        parameter.name,
+                        item.material
+                    )
+                );
+            }
+
+            std::visit(
+                [&](const auto& value) {
+                    checkResult(
+                        parameterCursor.setData(value),
+                        std::format("set shader parameter '{}'", parameter.name)
+                    );
+                },
+                parameter.value
+            );
+        }
+
+        if (!renderStateSet)
+        {
+            passEncoder->setRenderState(renderState);
+            renderStateSet = true;
+        }
+
+        srhi::DrawArguments drawArguments;
+        drawArguments.vertexCount = item.vertexCount;
+        drawArguments.startVertexLocation = item.startVertex;
+        passEncoder->draw(drawArguments);
+    }
+
     passEncoder->end();
 }
 
-UiRenderer::UiRenderer(Context& context, const text::GlyphAtlas& atlas)
+UiRenderer::UiRenderer(Context& context, const text::GlyphAtlas& atlas, std::filesystem::path shaderRoot)
     : m_impl(std::make_unique<Impl>())
 {
     ContextImpl& contextImpl = *context.m_impl;
-    m_impl->initialize(contextImpl.device, contextImpl.surface->getInfo().preferredFormat, atlas);
+    m_impl->initialize(
+        contextImpl.device,
+        contextImpl.surface->getInfo().preferredFormat,
+        atlas,
+        std::move(shaderRoot)
+    );
 }
 
 UiRenderer::~UiRenderer() = default;

@@ -1,0 +1,195 @@
+#include "app/App.h"
+
+#include "ui/TextNode.h"
+
+#include <SDL3/SDL.h>
+
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+
+namespace velo {
+
+App::App(AppOptions options)
+    : m_window("Velo", options.width, options.height, options.backend == gpu::Backend::Vulkan)
+    , m_gpu(
+          options.backend,
+          m_window.nativeHandle(),
+          static_cast<std::uint32_t>(m_window.pixelWidth()),
+          static_cast<std::uint32_t>(m_window.pixelHeight()),
+          options.validation
+      )
+    , m_font(std::make_shared<text::Font>(options.fontPath))
+    , m_atlas(std::make_shared<text::GlyphAtlas>(m_font, 48.0f))
+    , m_uiRenderer(m_gpu, *m_atlas)
+    , m_scene()
+    , m_maxFrames(options.maxFrames)
+{
+    buildDemoScene();
+    std::cout << "Velo starting with the " << gpu::toString(options.backend) << " backend\n";
+}
+
+int App::run()
+{
+    bool running = true;
+    int presentedFrames = 0;
+    int acquireFailures = 0;
+
+    while (running && (m_maxFrames == 0 || presentedFrames < m_maxFrames))
+    {
+        SDL_Event event;
+        while (m_window.pollEvent(event))
+        {
+            switch (event.type)
+            {
+            case SDL_EVENT_QUIT:
+            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                running = false;
+                break;
+            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+                m_gpu.resize(
+                    static_cast<std::uint32_t>(m_window.pixelWidth()),
+                    static_cast<std::uint32_t>(m_window.pixelHeight())
+                );
+                break;
+            default:
+                break;
+            }
+        }
+
+        if (!running)
+        {
+            break;
+        }
+
+        if (!m_gpu.beginFrame())
+        {
+            ++acquireFailures;
+            if (m_maxFrames > 0 && acquireFailures > 1000)
+            {
+                throw std::runtime_error("could not acquire a swapchain image");
+            }
+            SDL_Delay(1);
+            continue;
+        }
+        acquireFailures = 0;
+
+        const auto width = static_cast<std::uint32_t>(m_window.pixelWidth());
+        const auto height = static_cast<std::uint32_t>(m_window.pixelHeight());
+        const float time = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+
+        m_scene.layout(static_cast<float>(width), static_cast<float>(height));
+        if (m_pulse)
+        {
+            m_pulse->transform().sizeDeltaX = 160.0f + 48.0f * std::sin(time * 2.0f);
+        }
+
+        m_gpu.clear(
+            {
+                0.04f + 0.02f * std::sin(time),
+                0.05f + 0.02f * std::sin(time + 2.0f),
+                0.08f + 0.02f * std::sin(time + 4.0f),
+                1.0f,
+            }
+        );
+
+        const ui::DrawList drawList = m_scene.buildDrawList();
+        m_uiRenderer.render(m_gpu, drawList, width, height);
+
+        m_gpu.endFrame();
+        ++presentedFrames;
+    }
+
+    std::cout << "presented " << presentedFrames << " frames\n";
+    return 0;
+}
+
+void App::buildDemoScene()
+{
+    ui::Node& root = m_scene.root();
+
+    auto backdrop = std::make_unique<ui::RectNode>(
+        ui::RectTransform::stretch(24.0f, 24.0f, 24.0f, 24.0f),
+        Color{0.07f, 0.08f, 0.10f, 1.0f},
+        28.0f
+    );
+    ui::Node& panel = root.addChild(std::move(backdrop));
+
+    auto header = std::make_unique<ui::RectNode>(
+        ui::RectTransform::topStretch(72.0f),
+        Color{0.14f, 0.18f, 0.30f, 1.0f},
+        28.0f
+    );
+    ui::Node& headerNode = panel.addChild(std::move(header));
+
+    auto headerLabel = std::make_unique<ui::TextNode>(
+        m_atlas,
+        "VELO / UI",
+        22.0f,
+        Color{0.85f, 0.90f, 1.0f, 1.0f},
+        ui::RectTransform::stretch(24.0f, 18.0f, 24.0f, 0.0f)
+    );
+    headerNode.addChild(std::move(headerLabel));
+
+    auto card = std::make_unique<ui::RectNode>(
+        ui::RectTransform::point(0.5f, 0.5f, 560.0f, 300.0f),
+        Color{0.11f, 0.13f, 0.17f, 0.97f},
+        22.0f
+    );
+    ui::Node& cardNode = panel.addChild(std::move(card));
+
+    auto title = std::make_unique<ui::TextNode>(
+        m_atlas,
+        "Velo",
+        52.0f,
+        Color{0.95f, 0.97f, 1.0f, 1.0f},
+        ui::RectTransform::topStretch(64.0f, 36.0f)
+    );
+    cardNode.addChild(std::move(title));
+
+    auto accent = std::make_unique<ui::RectNode>(
+        ui::RectTransform::point(0.0f, 0.0f, 140.0f, 6.0f)
+            .pivot(0.0f, 0.0f)
+            .position(36.0f, 112.0f),
+        Color{0.32f, 0.72f, 0.96f, 1.0f},
+        3.0f
+    );
+    m_pulse = &cardNode.addChild(std::move(accent));
+
+    auto subtitle = std::make_unique<ui::TextNode>(
+        m_atlas,
+        "GPU-native UI, shaped and drawn with Slang.",
+        20.0f,
+        Color{0.64f, 0.70f, 0.80f, 1.0f},
+        ui::RectTransform::topStretch(28.0f, 136.0f)
+    );
+    cardNode.addChild(std::move(subtitle));
+
+    auto detail = std::make_unique<ui::TextNode>(
+        m_atlas,
+        "retained tree  /  SDF glyphs  /  custom shaders",
+        16.0f,
+        Color{0.46f, 0.52f, 0.62f, 1.0f},
+        ui::RectTransform::topStretch(24.0f, 172.0f)
+    );
+    cardNode.addChild(std::move(detail));
+
+    auto badge = std::make_unique<ui::RectNode>(
+        ui::RectTransform::bottomRight(160.0f, 44.0f, 28.0f),
+        Color{0.30f, 0.68f, 0.45f, 1.0f},
+        14.0f
+    );
+    ui::Node& badgeNode = cardNode.addChild(std::move(badge));
+
+    auto badgeText = std::make_unique<ui::TextNode>(
+        m_atlas,
+        "M2  TEXT",
+        16.0f,
+        Color{0.92f, 1.0f, 0.95f, 1.0f},
+        ui::RectTransform::stretch(14.0f, 12.0f, 14.0f, 12.0f)
+    );
+    badgeNode.addChild(std::move(badgeText));
+}
+
+} // namespace velo

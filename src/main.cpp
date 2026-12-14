@@ -19,7 +19,8 @@ void printUsage()
         << "  --validation\n"
         << "  --width=N --height=N\n"
         << "  --frames=N\n"
-        << "  --font=path/to/font.ttf\n";
+        << "  --font=path/to/font.ttf\n"
+        << "  --ui=path/to/ui.vui\n";
 }
 
 int parseInt(std::string_view text, std::string_view name)
@@ -97,6 +98,13 @@ int main(int argc, char** argv)
             if (arg.starts_with(fontPrefix))
             {
                 options.fontPath = std::string(arg.substr(fontPrefix.size()));
+                continue;
+            }
+
+            constexpr std::string_view uiPrefix = "--ui=";
+            if (arg.starts_with(uiPrefix))
+            {
+                options.documentPath = std::string(arg.substr(uiPrefix.size()));
                 continue;
             }
 

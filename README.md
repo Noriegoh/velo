@@ -4,7 +4,7 @@ Velo is a GPU-native UI and document runtime: a retained, uGUI-inspired scene tr
 
 ## Status
 
-M2: SDL3 window, slang-rhi clear/present loop, retained UI tree with anchor layout, an SDF rounded-rect renderer driven by Slang, and an SDF text pipeline (FreeType outlines, HarfBuzz shaping, packed glyph atlas). Shader components and the document compiler come next.
+M3: SDL3 window, slang-rhi clear/present loop, retained component tree with anchor layout, an SDF rounded-rect and text renderer driven by Slang, per-element Slang materials, and a document compiler with hot reload.
 
 ## Build
 
@@ -24,13 +24,30 @@ Run:
 .\build\velo.exe --backend=vulkan
 ```
 
-Other options: `--validation`, `--width=N`, `--height=N`, `--frames=N`, `--font=path/to/font.ttf`, `--help`.
+Other options: `--validation`, `--width=N`, `--height=N`, `--frames=N`, `--font=path/to/font.ttf`, `--ui=path/to/ui.vui`, `--help`.
 
 Run the CPU-side UI tests with `ctest` (use the CMake-bundled `ctest.exe` if it is not on PATH):
 
 ```powershell
 ctest --test-dir build --output-on-failure
 ```
+
+## UI documents
+
+UI is described in `.vui` files:
+
+```xml
+<Canvas>
+  <Panel anchor="stretch" margin="24" color="#12141a" radius="28">
+    <Text anchor="top-stretch" height="72" font-size="22">Hello, Velo</Text>
+    <Shader material="gradient" colorTop="#2e5a85" colorBottom="#14171f" />
+  </Panel>
+</Canvas>
+```
+
+Built-in elements are `Canvas`, `Node`, `Panel`, and `Text`. `Shader` is a component attached to its parent. Layout attributes include `anchor`, `margin`, `size`, `width`, `height`, `position`, `offset`, `pivot`, and `visible`. Shader attributes become typed material parameters (scalars, 2–4 component vectors, or `#rrggbb[aa]` colors).
+
+The app watches the active document and reloads it when the file changes. Unknown elements or bad attributes are reported as errors without discarding the last good scene. Custom elements and components are registered through `doc::Compiler::registerElement` and `registerComponent`.
 
 ## Pinned dependencies
 

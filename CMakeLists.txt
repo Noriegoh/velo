@@ -12,6 +12,8 @@ include(cmake/Dependencies.cmake)
 add_executable(velo
     src/main.cpp
     src/app/App.cpp
+    src/doc/Compiler.cpp
+    src/doc/Parser.cpp
     src/gpu/Context.cpp
     src/gpu/UiRenderer.cpp
     src/platform/Window.cpp
@@ -82,3 +84,31 @@ else()
 endif()
 
 add_test(NAME velo_text_tests COMMAND velo_text_tests)
+
+add_executable(velo_document_tests
+    tests/DocumentTests.cpp
+    src/doc/Compiler.cpp
+    src/doc/Parser.cpp
+    src/text/Font.cpp
+    src/text/GlyphAtlas.cpp
+    src/text/Sdf.cpp
+    src/ui/Node.cpp
+    src/ui/RectComponent.cpp
+    src/ui/Scene.cpp
+    src/ui/ShaderComponent.cpp
+    src/ui/TextComponent.cpp
+)
+target_include_directories(velo_document_tests PRIVATE src)
+target_link_libraries(velo_document_tests PRIVATE harfbuzz freetype)
+target_compile_definitions(
+    velo_document_tests
+    PRIVATE VELO_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+)
+
+if(MSVC)
+    target_compile_options(velo_document_tests PRIVATE /W4 /permissive- /Zc:__cplusplus)
+else()
+    target_compile_options(velo_document_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_test(NAME velo_document_tests COMMAND velo_document_tests)

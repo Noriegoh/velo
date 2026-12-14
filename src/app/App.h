@@ -1,5 +1,6 @@
 #pragma once
 
+#include "doc/Compiler.h"
 #include "gpu/Context.h"
 #include "gpu/UiRenderer.h"
 #include "platform/Window.h"
@@ -7,6 +8,7 @@
 #include "text/GlyphAtlas.h"
 #include "ui/Scene.h"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -19,6 +21,7 @@ struct AppOptions {
     int height = 720;
     int maxFrames = 0;
     std::string fontPath = "assets/fonts/Roboto-Variable.ttf";
+    std::string documentPath = "assets/ui/demo.vui";
 };
 
 class App {
@@ -27,7 +30,7 @@ public:
     int run();
 
 private:
-    void buildDemoScene();
+    void loadDocument();
 
     platform::Window m_window;
     gpu::Context m_gpu;
@@ -35,7 +38,9 @@ private:
     std::shared_ptr<text::GlyphAtlas> m_atlas;
     gpu::UiRenderer m_uiRenderer;
     ui::Scene m_scene;
-    ui::Node* m_pulse = nullptr;
+    doc::Compiler m_documentCompiler;
+    std::filesystem::path m_documentPath;
+    std::filesystem::file_time_type m_documentWriteTime{};
     int m_maxFrames = 0;
 };
 

@@ -1,0 +1,18 @@
+<Canvas>
+  <Panel anchor="stretch" margin="24" color="#12141a" radius="28">
+    <Panel anchor="top-stretch" height="72" color="#24304d" radius="28">
+      <Text anchor="stretch" margin="24 18 24 0" font-size="22" color="#d8e4ff">VELO / UI</Text>
+    </Panel>
+
+    <Panel anchor="center" size="560 300" color="#1c212b" radius="22">
+      <Shader material="gradient" radius="22" colorTop="#2e5a85" colorBottom="#14171f" />
+      <Text anchor="top-stretch" height="64" offset-y="36" font-size="52" color="#f2f6ff">Velo</Text>
+      <Panel anchor="top-left" size="160 6" margin="36 112 0 0" color="#52b8f5" radius="3" />
+      <Text anchor="top-stretch" height="28" offset-y="136" font-size="20" color="#a3b0c4">GPU-native UI, shaped and drawn with Slang.</Text>
+      <Text anchor="top-stretch" height="24" offset-y="172" font-size="16" color="#758196">retained tree  /  SDF glyphs  /  custom shaders</Text>
+      <Panel anchor="bottom-right" size="160 44" margin="28" color="#4dad73" radius="14">
+        <Text anchor="stretch" margin="14 12" font-size="16" color="#ebfff2">M3  COMPONENTS</Text>
+      </Panel>
+    </Panel>
+  </Panel>
+</Canvas>

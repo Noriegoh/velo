@@ -27,6 +27,11 @@ ShaderComponent& ShaderComponent::set(std::string name, ShaderValue value)
     return *this;
 }
 
+void ShaderComponent::onAttach(Node& owner)
+{
+    owner.setHitTestable(true);
+}
+
 void ShaderComponent::draw(DrawList& out) const
 {
     const Node* owner = node();

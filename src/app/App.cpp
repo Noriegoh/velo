@@ -1,6 +1,8 @@
 #include "app/App.h"
 
 #include "doc/Parser.h"
+#include "ui/ButtonComponent.h"
+#include "ui/RectComponent.h"
 
 #include <SDL3/SDL.h>
 
@@ -62,6 +64,29 @@ int App::run()
                     static_cast<std::uint32_t>(m_window.pixelWidth()),
                     static_cast<std::uint32_t>(m_window.pixelHeight())
                 );
+                break;
+            case SDL_EVENT_MOUSE_MOTION:
+                m_scene.pointerMove(
+                    event.motion.x * m_window.pixelScaleX(),
+                    event.motion.y * m_window.pixelScaleY()
+                );
+                break;
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                m_scene.pointerDown(
+                    event.button.x * m_window.pixelScaleX(),
+                    event.button.y * m_window.pixelScaleY(),
+                    event.button.button
+                );
+                break;
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                m_scene.pointerUp(
+                    event.button.x * m_window.pixelScaleX(),
+                    event.button.y * m_window.pixelScaleY(),
+                    event.button.button
+                );
+                break;
+            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+                m_scene.pointerLeave();
                 break;
             default:
                 break;
@@ -153,6 +178,7 @@ void App::loadDocument()
     doc::CompileContext context{m_atlas};
     std::unique_ptr<ui::Node> root = m_documentCompiler.compile(document, context);
     m_scene.setRoot(std::move(root));
+    wireDocument();
 
     std::error_code error;
     const auto writeTime = std::filesystem::last_write_time(m_documentPath, error);
@@ -160,6 +186,64 @@ void App::loadDocument()
     {
         m_documentWriteTime = writeTime;
     }
+}
+
+void App::wireDocument()
+{
+    m_chipLayer = m_scene.root().findByName("chip-layer");
+    m_chipCount = 0;
+
+    if (ui::Node* button = m_scene.root().findByName("spawn-button"))
+    {
+        if (auto* component = button->getComponent<ui::ButtonComponent>())
+        {
+            component->onClick = [this] { spawnChip(); };
+        }
+    }
+
+    if (ui::Node* button = m_scene.root().findByName("clear-button"))
+    {
+        if (auto* component = button->getComponent<ui::ButtonComponent>())
+        {
+            component->onClick = [this] { clearChips(); };
+        }
+    }
+}
+
+void App::spawnChip()
+{
+    if (!m_chipLayer)
+    {
+        return;
+    }
+
+    const int index = m_chipCount++;
+    const float x = 4.0f + static_cast<float>((index * 34) % 220);
+    const float y = 4.0f + static_cast<float>((index * 18) % 32);
+
+    auto chip = std::make_unique<ui::Node>();
+    chip->transform() = ui::RectTransform::point(0.0f, 0.0f, 26.0f, 14.0f)
+                            .pivot(0.0f, 0.0f)
+                            .position(x, y);
+
+    const Color colors[] = {
+        {0.32f, 0.72f, 0.96f, 1.0f},
+        {0.30f, 0.68f, 0.45f, 1.0f},
+        {0.85f, 0.50f, 0.30f, 1.0f},
+        {0.65f, 0.45f, 0.90f, 1.0f},
+    };
+    chip->addComponent<ui::RectComponent>(colors[index % 4], 5.0f);
+    m_chipLayer->addChild(std::move(chip));
+}
+
+void App::clearChips()
+{
+    if (!m_chipLayer)
+    {
+        return;
+    }
+    m_chipLayer->clearChildren();
+    m_chipCount = 0;
 }
 
 } // namespace velo

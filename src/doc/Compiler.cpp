@@ -1,6 +1,8 @@
 #include "doc/Compiler.h"
 
+#include "ui/ButtonComponent.h"
 #include "ui/Geometry.h"
+#include "ui/PulseComponent.h"
 #include "ui/RectComponent.h"
 #include "ui/ShaderComponent.h"
 #include "ui/TextComponent.h"
@@ -334,7 +336,36 @@ ui::RectTransform parseTransform(const Element& element, ui::RectTransform trans
         explicitHeight = parseFloat(height->value);
     }
 
-    const auto resolveAxis = [](float min, float max, float marginMin, float marginMax, float explicitSize) {
+    if (const Attribute* pivot = element.findAttribute("pivot"))
+    {
+        const std::vector<float> values = parseFloatList(pivot->value);
+        if (values.size() != 2)
+        {
+            throw std::runtime_error("pivot expects two numbers");
+        }
+        transform.pivotX = values[0];
+        transform.pivotY = values[1];
+    }
+
+    // Stretched axes derive their position from the parent size, so they
+    // require a centered pivot for the margin math to stay exact.
+    if (transform.anchors.minX != transform.anchors.maxX)
+    {
+        transform.pivotX = 0.5f;
+    }
+    if (transform.anchors.minY != transform.anchors.maxY)
+    {
+        transform.pivotY = 0.5f;
+    }
+
+    const auto resolveAxis = [](
+                                 float min,
+                                 float max,
+                                 float marginMin,
+                                 float marginMax,
+                                 float explicitSize,
+                                 float pivot
+                             ) {
         if (min != max)
         {
             return std::pair<float, float>{-(marginMin + marginMax), 0.5f * (marginMin - marginMax)};
@@ -344,11 +375,11 @@ ui::RectTransform parseTransform(const Element& element, ui::RectTransform trans
         float position = 0.0f;
         if (min == 0.0f)
         {
-            position = marginMin + size * 0.5f;
+            position = marginMin + pivot * size;
         }
         else if (min == 1.0f)
         {
-            position = -(marginMax + size * 0.5f);
+            position = -(marginMax + (1.0f - pivot) * size);
         }
         return std::pair<float, float>{size, position};
     };
@@ -358,14 +389,16 @@ ui::RectTransform parseTransform(const Element& element, ui::RectTransform trans
         transform.anchors.maxX,
         insets.left,
         insets.right,
-        explicitWidth
+        explicitWidth,
+        transform.pivotX
     );
     const auto [sizeY, positionY] = resolveAxis(
         transform.anchors.minY,
         transform.anchors.maxY,
         insets.top,
         insets.bottom,
-        explicitHeight
+        explicitHeight,
+        transform.pivotY
     );
 
     transform.sizeDeltaX = sizeX;
@@ -402,17 +435,6 @@ ui::RectTransform parseTransform(const Element& element, ui::RectTransform trans
         transform.anchoredPositionY += parseFloat(offsetY->value);
     }
 
-    if (const Attribute* pivot = element.findAttribute("pivot"))
-    {
-        const std::vector<float> values = parseFloatList(pivot->value);
-        if (values.size() != 2)
-        {
-            throw std::runtime_error("pivot expects two numbers");
-        }
-        transform.pivotX = values[0];
-        transform.pivotY = values[1];
-    }
-
     return transform;
 }
 
@@ -420,9 +442,17 @@ void applyCommonAttributes(ui::Node& node, const Element& element)
 {
     node.transform() = parseTransform(element, node.transform());
 
+    if (const Attribute* name = element.findAttribute("name"))
+    {
+        node.setName(name->value);
+    }
     if (const Attribute* visible = element.findAttribute("visible"))
     {
         node.setVisible(visible->value != "false" && visible->value != "0");
+    }
+    if (const Attribute* hitTestable = element.findAttribute("hit-testable"))
+    {
+        node.setHitTestable(hitTestable->value != "false" && hitTestable->value != "0");
     }
 }
 
@@ -486,6 +516,35 @@ Compiler::Compiler()
         return node;
     });
 
+    registerElement("Button", [](const Element& element, CompileContext& context) {
+        auto node = std::make_unique<ui::Node>();
+        node->addComponent<ui::RectComponent>(
+            parseColor(attributeValue(element, "color", "#2d6cdf")),
+            parseFloat(attributeValue(element, "radius", "10"))
+        );
+        node->addComponent<ui::ButtonComponent>(
+            parseColor(attributeValue(element, "hover-color", "#417fff")),
+            parseColor(attributeValue(element, "pressed-color", "#1d4ea8"))
+        );
+
+        const float fontSize = parseFloat(attributeValue(element, "font-size", "16"));
+        auto label = std::make_unique<ui::Node>();
+        ui::RectTransform textTransform;
+        textTransform.anchors = {0.0f, 0.5f, 1.0f, 0.5f};
+        textTransform.sizeDeltaX = -24.0f;
+        textTransform.sizeDeltaY = fontSize * 1.35f;
+        label->transform() = textTransform;
+        label->setHitTestable(false);
+        label->addComponent<ui::TextComponent>(
+            context.atlas,
+            std::string(trim(element.text)),
+            fontSize,
+            parseColor(attributeValue(element, "text-color", "#ffffffff"))
+        );
+        node->addChild(std::move(label));
+        return node;
+    });
+
     registerComponent("Shader", [](ui::Node& node, const Element& element, CompileContext&) {
         const Attribute& material = requireAttribute(element, "material");
         auto& shader = node.addComponent<ui::ShaderComponent>(
@@ -501,6 +560,14 @@ Compiler::Compiler()
             }
             shader.set(attribute.name, parseShaderValue(attribute.value));
         }
+    });
+
+    registerComponent("Pulse", [](ui::Node& node, const Element& element, CompileContext&) {
+        node.addComponent<ui::PulseComponent>(
+            parseFloat(attributeValue(element, "min", "0")),
+            parseFloat(attributeValue(element, "max", "0")),
+            parseFloat(attributeValue(element, "speed", "1"))
+        );
     });
 }
 

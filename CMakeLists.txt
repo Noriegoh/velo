@@ -20,6 +20,7 @@ add_executable(velo
     src/text/Font.cpp
     src/text/GlyphAtlas.cpp
     src/text/Sdf.cpp
+    src/ui/ButtonComponent.cpp
     src/ui/Node.cpp
     src/ui/RectComponent.cpp
     src/ui/Scene.cpp
@@ -61,6 +62,23 @@ endif()
 
 add_test(NAME velo_ui_tests COMMAND velo_ui_tests)
 
+add_executable(velo_interaction_tests
+    tests/InteractionTests.cpp
+    src/ui/ButtonComponent.cpp
+    src/ui/Node.cpp
+    src/ui/RectComponent.cpp
+    src/ui/Scene.cpp
+)
+target_include_directories(velo_interaction_tests PRIVATE src)
+
+if(MSVC)
+    target_compile_options(velo_interaction_tests PRIVATE /W4 /permissive- /Zc:__cplusplus)
+else()
+    target_compile_options(velo_interaction_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_test(NAME velo_interaction_tests COMMAND velo_interaction_tests)
+
 add_executable(velo_text_tests
     tests/TextPipelineTests.cpp
     src/text/Font.cpp
@@ -92,6 +110,7 @@ add_executable(velo_document_tests
     src/text/Font.cpp
     src/text/GlyphAtlas.cpp
     src/text/Sdf.cpp
+    src/ui/ButtonComponent.cpp
     src/ui/Node.cpp
     src/ui/RectComponent.cpp
     src/ui/Scene.cpp

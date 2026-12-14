@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/DrawList.h"
+#include "ui/Input.h"
 
 namespace velo::ui {
 
@@ -22,6 +23,12 @@ public:
     virtual void onDetach() {}
     virtual void update(float) {}
     virtual void draw(DrawList&) const {}
+
+    virtual void onPointerEnter(const PointerEvent&) {}
+    virtual void onPointerExit(const PointerEvent&) {}
+    virtual bool onPointerDown(const PointerEvent&) { return false; }
+    virtual void onPointerUp(const PointerEvent&) {}
+    virtual void onPointerClick(const PointerEvent&) {}
 
 private:
     friend class Node;

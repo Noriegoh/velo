@@ -10,6 +10,11 @@ RectComponent::RectComponent(Color colorValue, float cornerRadiusValue)
 {
 }
 
+void RectComponent::onAttach(Node& owner)
+{
+    owner.setHitTestable(true);
+}
+
 void RectComponent::draw(DrawList& out) const
 {
     const Node* owner = node();

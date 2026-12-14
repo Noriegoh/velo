@@ -4,6 +4,8 @@
 #include "ui/Geometry.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -65,6 +67,23 @@ public:
     [[nodiscard]] const std::vector<std::unique_ptr<Node>>& children() const { return m_children; }
     [[nodiscard]] const std::vector<std::unique_ptr<Component>>& components() const { return m_components; }
 
+    [[nodiscard]] const std::string& name() const { return m_name; }
+    void setName(std::string name) { m_name = std::move(name); }
+    [[nodiscard]] Node* findByName(std::string_view name);
+    [[nodiscard]] const Node* findByName(std::string_view name) const;
+
+    [[nodiscard]] bool hitTestable() const { return m_hitTestable; }
+    void setHitTestable(bool hitTestable) { m_hitTestable = hitTestable; }
+    [[nodiscard]] Node* hitTest(float x, float y);
+
+    void clearChildren();
+
+    bool dispatchPointerDown(const PointerEvent& event);
+    void dispatchPointerUp(const PointerEvent& event);
+    void dispatchPointerClick(const PointerEvent& event);
+    void dispatchPointerEnter(const PointerEvent& event);
+    void dispatchPointerExit(const PointerEvent& event);
+
     [[nodiscard]] const Rect& rect() const { return m_rect; }
     [[nodiscard]] RectTransform& transform() { return m_transform; }
     [[nodiscard]] const RectTransform& transform() const { return m_transform; }
@@ -82,6 +101,8 @@ private:
     Node* m_parent = nullptr;
     std::vector<std::unique_ptr<Node>> m_children;
     std::vector<std::unique_ptr<Component>> m_components;
+    std::string m_name;
+    bool m_hitTestable = false;
     bool m_visible = true;
 };
 

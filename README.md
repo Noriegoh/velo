@@ -4,7 +4,7 @@ Velo is a GPU-native UI and document runtime: a retained, uGUI-inspired scene tr
 
 ## Status
 
-M3: SDL3 window, slang-rhi clear/present loop, retained component tree with anchor layout, an SDF rounded-rect and text renderer driven by Slang, per-element Slang materials, and a document compiler with hot reload.
+M4: SDL3 window, slang-rhi clear/present loop, retained component tree with anchor layout, an SDF rounded-rect and text renderer driven by Slang, per-element Slang materials, a document compiler with hot reload, and pointer input with hit testing, `Button`/`Pulse` components, and runtime spawn/clear.
 
 ## Build
 
@@ -45,7 +45,9 @@ UI is described in `.vui` files:
 </Canvas>
 ```
 
-Built-in elements are `Canvas`, `Node`, `Panel`, and `Text`. `Shader` is a component attached to its parent. Layout attributes include `anchor`, `margin`, `size`, `width`, `height`, `position`, `offset`, `pivot`, and `visible`. Shader attributes become typed material parameters (scalars, 2–4 component vectors, or `#rrggbb[aa]` colors).
+Built-in elements are `Canvas`, `Node`, `Panel`, `Text`, and `Button`. `Shader` and `Pulse` are components attached to their parent. Layout attributes include `anchor`, `margin`, `size`, `width`, `height`, `position`, `offset`, `pivot`, `visible`, `hit-testable`, and `name`. Shader attributes become typed material parameters (scalars, 2–4 component vectors, or `#rrggbb[aa]` colors).
+
+Pointer input is hit-tested against the retained tree in reverse draw order and dispatched to components. Named nodes can be looked up from C++ with `Node::findByName` to attach behavior; the demo wires `spawn-button` and `clear-button` to runtime tree mutation.
 
 The app watches the active document and reloads it when the file changes. Unknown elements or bad attributes are reported as errors without discarding the last good scene. Custom elements and components are registered through `doc::Compiler::registerElement` and `registerComponent`.
 

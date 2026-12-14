@@ -4,15 +4,23 @@
       <Text anchor="stretch" margin="24 18 24 0" font-size="22" color="#d8e4ff">VELO / UI</Text>
     </Panel>
 
-    <Panel anchor="center" size="560 300" color="#1c212b" radius="22">
+    <Panel name="card" anchor="center" size="560 300" color="#1c212b" radius="22">
       <Shader material="gradient" radius="22" colorTop="#2e5a85" colorBottom="#14171f" />
       <Text anchor="top-stretch" height="64" offset-y="36" font-size="52" color="#f2f6ff">Velo</Text>
-      <Panel anchor="top-left" size="160 6" margin="36 112 0 0" color="#52b8f5" radius="3" />
+      <Panel name="accent" anchor="top-left" size="160 6" margin="36 112 0 0" pivot="0 0" color="#52b8f5" radius="3">
+        <Pulse min="120" max="200" speed="2" />
+      </Panel>
       <Text anchor="top-stretch" height="28" offset-y="136" font-size="20" color="#a3b0c4">GPU-native UI, shaped and drawn with Slang.</Text>
       <Text anchor="top-stretch" height="24" offset-y="172" font-size="16" color="#758196">retained tree  /  SDF glyphs  /  custom shaders</Text>
       <Panel anchor="bottom-right" size="160 44" margin="28" color="#4dad73" radius="14">
-        <Text anchor="stretch" margin="14 12" font-size="16" color="#ebfff2">M3  COMPONENTS</Text>
+        <Text anchor="stretch" margin="14 12" font-size="16" color="#ebfff2">M4  INPUT</Text>
       </Panel>
+    </Panel>
+
+    <Panel anchor="bottom-stretch" height="120" margin="24" color="#161a22" radius="18">
+      <Node name="chip-layer" anchor="stretch" margin="16 16 16 52" />
+      <Button name="spawn-button" anchor="bottom-left" size="110 36" margin="16 0 0 12" color="#2d6cdf" hover-color="#417fff" pressed-color="#1d4ea8" radius="10" font-size="15">Spawn</Button>
+      <Button name="clear-button" anchor="bottom-left" size="100 36" margin="138 0 0 12" color="#6b3fa0" hover-color="#8252bd" pressed-color="#4d2b78" radius="10" font-size="15">Clear</Button>
     </Panel>
   </Panel>
 </Canvas>

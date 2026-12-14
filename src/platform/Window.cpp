@@ -59,6 +59,22 @@ int Window::pixelHeight() const
     return height;
 }
 
+float Window::pixelScaleX() const
+{
+    int logicalWidth = 0;
+    int logicalHeight = 0;
+    SDL_GetWindowSize(m_window, &logicalWidth, &logicalHeight);
+    return logicalWidth > 0 ? static_cast<float>(pixelWidth()) / static_cast<float>(logicalWidth) : 1.0f;
+}
+
+float Window::pixelScaleY() const
+{
+    int logicalWidth = 0;
+    int logicalHeight = 0;
+    SDL_GetWindowSize(m_window, &logicalWidth, &logicalHeight);
+    return logicalHeight > 0 ? static_cast<float>(pixelHeight()) / static_cast<float>(logicalHeight) : 1.0f;
+}
+
 NativeWindowHandle Window::nativeHandle() const
 {
     NativeWindowHandle handle;

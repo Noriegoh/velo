@@ -31,6 +31,9 @@ public:
 
 private:
     void loadDocument();
+    void wireDocument();
+    void spawnChip();
+    void clearChips();
 
     platform::Window m_window;
     gpu::Context m_gpu;
@@ -41,6 +44,8 @@ private:
     doc::Compiler m_documentCompiler;
     std::filesystem::path m_documentPath;
     std::filesystem::file_time_type m_documentWriteTime{};
+    ui::Node* m_chipLayer = nullptr;
+    int m_chipCount = 0;
     int m_maxFrames = 0;
 };
 

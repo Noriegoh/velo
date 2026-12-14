@@ -2,6 +2,8 @@
 #include "doc/Parser.h"
 #include "text/Font.h"
 #include "text/GlyphAtlas.h"
+#include "ui/ButtonComponent.h"
+#include "ui/PulseComponent.h"
 #include "ui/RectComponent.h"
 #include "ui/Scene.h"
 #include "ui/ShaderComponent.h"
@@ -9,7 +11,9 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <variant>
@@ -129,6 +133,36 @@ int main()
         require(sawQuad, "draw list should contain a solid quad");
         require(sawGlyph, "draw list should contain glyphs");
         require(sawShader, "draw list should contain a shader quad");
+
+        std::ifstream demoFile(std::filesystem::path(VELO_ASSET_DIR) / "ui" / "demo.vui");
+        require(static_cast<bool>(demoFile), "demo.vui should be readable");
+        std::ostringstream demoSource;
+        demoSource << demoFile.rdbuf();
+
+        const doc::Document demoDocument = doc::parse(demoSource.str(), "demo.vui");
+        std::unique_ptr<ui::Node> demoRoot = compiler.compile(demoDocument, context);
+        ui::Scene demoScene;
+        demoScene.setRoot(std::move(demoRoot));
+        demoScene.layout(1280.0f, 720.0f);
+
+        ui::Node* spawnButton = demoScene.root().findByName("spawn-button");
+        require(spawnButton != nullptr, "demo should contain spawn-button");
+        auto* spawnComponent = spawnButton->getComponent<ui::ButtonComponent>();
+        require(spawnComponent != nullptr, "spawn-button should have ButtonComponent");
+
+        int demoClicks = 0;
+        spawnComponent->onClick = [&demoClicks] { ++demoClicks; };
+        const float centerX = spawnButton->rect().x + spawnButton->rect().width * 0.5f;
+        const float centerY = spawnButton->rect().y + spawnButton->rect().height * 0.5f;
+        demoScene.pointerMove(centerX, centerY);
+        demoScene.pointerDown(centerX, centerY, 1);
+        demoScene.pointerUp(centerX, centerY, 1);
+        require(demoClicks == 1, "document button should receive a click");
+
+        require(demoScene.root().findByName("chip-layer") != nullptr, "demo should contain chip-layer");
+        ui::Node* accent = demoScene.root().findByName("accent");
+        require(accent != nullptr, "demo should contain accent");
+        require(accent->getComponent<ui::PulseComponent>() != nullptr, "accent should have PulseComponent");
 
         const doc::Document invalid = doc::parse("<Missing/>", "invalid.vui");
         bool threw = false;

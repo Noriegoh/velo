@@ -13,6 +13,7 @@ class ShaderComponent : public Component {
 public:
     explicit ShaderComponent(std::string material, float cornerRadius = 0.0f);
 
+    void onAttach(Node& node) override;
     void draw(DrawList& out) const override;
 
     ShaderComponent& set(std::string name, ShaderValue value);

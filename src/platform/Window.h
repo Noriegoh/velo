@@ -36,6 +36,8 @@ public:
     [[nodiscard]] bool pollEvent(SDL_Event& event);
     [[nodiscard]] int pixelWidth() const;
     [[nodiscard]] int pixelHeight() const;
+    [[nodiscard]] float pixelScaleX() const;
+    [[nodiscard]] float pixelScaleY() const;
     [[nodiscard]] NativeWindowHandle nativeHandle() const;
 
 private:

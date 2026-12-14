@@ -9,6 +9,7 @@ class RectComponent : public Component {
 public:
     explicit RectComponent(Color color, float cornerRadius = 0.0f);
 
+    void onAttach(Node& node) override;
     void draw(DrawList& out) const override;
 
     Color color;
